@@ -1,0 +1,46 @@
+name: Repository CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: Install dependencies
+        shell: bash
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          elif [ -f yarn.lock ]; then
+            corepack enable
+            yarn install --frozen-lockfile
+          else
+            npm install
+          fi
+      - name: Run tests when configured
+        shell: bash
+        env:
+          CI: "true"
+        run: |
+          if node -e 'const p=require("./package.json"); process.exit(p.scripts?.test ? 0 : 1)'; then
+            if [ -f yarn.lock ]; then yarn test; else npm test; fi
+          fi
+      - name: Build when configured
+        shell: bash
+        run: |
+          if node -e 'const p=require("./package.json"); process.exit(p.scripts?.build ? 0 : 1)'; then
+            if [ -f yarn.lock ]; then yarn build; else npm run build; fi
+          fi
